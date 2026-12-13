@@ -33,6 +33,10 @@ box::use(
     fromJSON,
     toJSON
   ],
+  httr2[
+    resp_body_string,
+    resp_status
+  ],
   supabaseR[
     sb_db_connect,
     sb_db_delete,
@@ -81,6 +85,7 @@ box::use(
     get_bullions_price
   ],
   utils/ebenezer_utils[ # nolint
+    ebenezer_get,
     calculate_portfolio,
     summarise_portfolio,
     calculate_funds,
@@ -652,6 +657,126 @@ function(
 }
 
 ## Ebenezer ----
+
+ebenezer_portfolio <- get("ebenezer_portfolio")
+
+#' Pass one Ebenezer API path through, with its own status and JSON body
+#' @param res the response object from Plumber
+#' @param req the request object from Plumber
+#' @param ... path pieces and query for ebenezer_get
+ebenezer_helper <- function(
+  res,
+  req,
+  ...
+) {
+  resp <- auth_helper(
+    res,
+    req,
+    ebenezer_get,
+    ...
+  )
+  if (!inherits(resp, "httr2_response")) {
+    return(toJSON(resp))
+  }
+  res$status <- resp_status(resp)
+  resp_body_string(resp)
+}
+
+### Portfolios ----
+
+#* The portfolios the Ebenezer token can read
+#* @get /ebenezer/portfolios
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req
+) {
+  ebenezer_helper(res, req, "portfolios")
+}
+
+### Summary ----
+
+#* Net worth, invested, gain, XIRR and what is owed, by section
+#* @get /ebenezer/summary
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req
+) {
+  ebenezer_helper(res, req, "portfolios", ebenezer_portfolio, "summary")
+}
+
+### Holdings ----
+
+#* Every holding with its value, cost and return
+#* @get /ebenezer/holdings
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req
+) {
+  ebenezer_helper(res, req, "portfolios", ebenezer_portfolio, "holdings")
+}
+
+### Expenses ----
+
+#* Spends for one month by category, and where each card stands
+#* @get /ebenezer/expenses
+#* @param month:chr The month as YYYY-MM; the current month when left out
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req,
+  month = NULL
+) {
+  ebenezer_helper(
+    res,
+    req,
+    "portfolios",
+    ebenezer_portfolio,
+    "expenses",
+    query = list(month = month)
+  )
+}
+
+### News ----
+
+#* Judged news, newest first
+#* @get /ebenezer/news
+#* @param verdict:chr Only news with this verdict, such as signal or humbug
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req,
+  verdict = NULL
+) {
+  ebenezer_helper(
+    res,
+    req,
+    "portfolios",
+    ebenezer_portfolio,
+    "news",
+    query = list(verdict = verdict)
+  )
+}
+
+### Note ----
+
+#* Ebenezer's note, one line of text per entry
+#* @get /ebenezer/note
+#* @serializer contentType list(type = "application/json")
+#* @tag Ebenezer
+function(
+  res,
+  req
+) {
+  ebenezer_helper(res, req, "portfolios", ebenezer_portfolio, "note")
+}
 
 ### Loans ----
 
